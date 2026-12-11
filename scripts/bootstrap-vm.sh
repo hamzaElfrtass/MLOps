@@ -46,6 +46,9 @@ if ! grep -qs '^unqualified-search-registries' /etc/containers/registries.conf; 
   echo 'unqualified-search-registries = ["docker.io"]' >> /etc/containers/registries.conf
 fi
 
+# Re-create podman's firewall rules after every 'firewall-cmd --reload' (if available)
+systemctl enable --now netavark-firewalld-reload.service >/dev/null 2>&1 || true
+
 # Restart containers with --restart unless-stopped after a reboot
 systemctl enable --now podman-restart.service 2>/dev/null || \
   echo "!! podman-restart.service not found: containers will not auto-start after reboot"

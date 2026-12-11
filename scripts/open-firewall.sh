@@ -7,6 +7,9 @@ PORTS=("$MLFLOW_PORT" "$AIRFLOW_PORT" "$KEYCLOAK_PORT" "$SERVE_PORT")
 if systemctl is-active -q firewalld 2>/dev/null; then
   for p in "${PORTS[@]}"; do firewall-cmd -q --permanent --add-port="${p}/tcp"; done
   firewall-cmd -q --reload; ok "firewalld: opened ${PORTS[*]}"
+  # 'firewall-cmd --reload' wipes the rules netavark created for running containers
+  # (port forwarding + container subnet in the trusted zone): put them back.
+  podman network reload --all >/dev/null 2>&1 && ok "podman network rules restored" || true
 elif command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
   for p in "${PORTS[@]}"; do ufw allow "${p}/tcp" >/dev/null; done; ok "ufw: opened ${PORTS[*]}"
 else

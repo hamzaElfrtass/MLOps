@@ -70,7 +70,8 @@ Vous pouvez ensuite modifier `.env` à la main (ports, versions…). Les deux va
 
 ```bash
 sed -i -e 's/^LAB_IP=.*/LAB_IP=192.168.1.50/' -e 's/^LAB_HOST=.*/LAB_HOST=192.168.1.50/' .env
-./scripts/down.sh && ./scripts/up.sh && ./scripts/open-firewall.sh
+./scripts/open-firewall.sh        # avant up.sh : un reload firewalld casse les règles des conteneurs
+./scripts/down.sh && ./scripts/up.sh
 ```
 
 > ⚠️ Ne committez jamais `.env`. Seul `.env.example` (sans vrais secrets) est versionné.
@@ -185,6 +186,7 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | `No module named 'skops'` | Reconstruisez l'image : `down.sh && up.sh` (`skops` est dans le Containerfile). |
 | Port 8080 refusé pendant ~1 min | Airflow démarre encore : `podman logs --tail 30 airflow`. |
 | Les conteneurs ne redémarrent pas après un reboot | `systemctl enable --now podman-restart.service`. Avec ZeroTier, ajoutez `After=zerotier-one.service` via `systemctl edit podman-restart.service`. |
+| `up.sh` attend sans fin / `curl` ne répond plus après `firewall-cmd --reload` | Le reload efface les règles NAT de Podman : `podman network reload --all` (`open-firewall.sh` le fait déjà). |
 | Pas de DNS entre conteneurs | `podman info --format '{{.Host.NetworkBackend}}'` doit afficher `netavark` (voir `bootstrap-vm.sh`). |
 
 ## Sécurité

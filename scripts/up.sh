@@ -23,7 +23,7 @@ KC_ALIAS=()
 is_ip "$LAB_HOST" || KC_ALIAS=(--network-alias "$LAB_HOST")
 
 if ! podman container exists keycloak; then
-  log "Starting Keycloak ${KEYCLOAK_VERSION}"
+  log "Starting Keycloak ${KEYCLOAK_VERSION} (first start: 30-90 s)"
   podman run -d --name keycloak --network "$NET" "${KC_ALIAS[@]}" \
     -p "${LAB_IP}:${KEYCLOAK_PORT}:${KEYCLOAK_PORT}" \
     -v keycloak-data:/opt/keycloak/data:Z,U \
@@ -132,7 +132,7 @@ if ! podman container exists airflow; then
 else
   podman start airflow >/dev/null
 fi
-wait_http "http://${LAB_IP}:${AIRFLOW_PORT}/api/v2/monitor/health" Airflow 60
+wait_http "http://${LAB_IP}:${AIRFLOW_PORT}/api/v2/monitor/health" Airflow 72
 
 log "Creating Airflow roles in Keycloak and making labadmin Admin"
 for _ in $(seq 12); do

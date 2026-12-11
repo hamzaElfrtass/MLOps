@@ -37,13 +37,18 @@ is_ip() { [[ "$1" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; }
 # kcadm inside the keycloak container
 kc() { podman exec -i keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
 
-# Wait until a URL answers (any HTTP code below 500)
+# Wait until a URL answers (any HTTP code below 500), printing progress.
 wait_http() {
-  local url="$1" name="$2" tries="${3:-60}" code
-  for _ in $(seq "$tries"); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$url" || true)
-    if [ "$code" != "000" ] && [ "$code" -lt 500 ]; then ok "$name answers ($code)"; return 0; fi
+  local url="$1" name="$2" tries="${3:-60}" code i
+  printf '    waiting for %s at %s ' "$name" "$url"
+  for i in $(seq "$tries"); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 3 --max-time 5 "$url" || true)
+    if [ "$code" != "000" ] && [ "$code" -lt 500 ]; then echo; ok "$name answers ($code) after ~$((i*5))s"; return 0; fi
+    printf '.'
+    [ $((i % 12)) -eq 0 ] && printf ' %ss (last HTTP code: %s)\n    ' "$((i*5))" "$code"
     sleep 5
   done
-  die "$name did not answer at $url. Check: podman logs --tail 50 ${name,,}"
+  echo
+  podman logs --tail 20 "${name,,}" 2>&1 | sed 's/^/    | /' || true
+  die "$name did not answer at $url after $((tries*5))s. If its log above looks fine, run: podman network reload --all"
 }
