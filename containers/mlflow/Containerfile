@@ -1,0 +1,5 @@
+# MLflow tracking server + Keycloak (OIDC) login via mlflow-oidc-auth
+ARG MLFLOW_VERSION=3.18.0
+FROM ghcr.io/mlflow/mlflow:v${MLFLOW_VERSION}
+ARG MLFLOW_VERSION
+RUN pip install --no-cache-dir "mlflow==${MLFLOW_VERSION}" "mlflow-oidc-auth[full]"

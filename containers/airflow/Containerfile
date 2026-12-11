@@ -1,0 +1,9 @@
+# Airflow + MLflow client + scikit-learn + Keycloak auth manager
+ARG AIRFLOW_VERSION=3.4.0
+ARG AIRFLOW_PYTHON=3.12
+FROM docker.io/apache/airflow:${AIRFLOW_VERSION}-python${AIRFLOW_PYTHON}
+ARG AIRFLOW_VERSION
+ARG MLFLOW_VERSION=3.18.0
+# skops: MLflow 3 saves sklearn models with skops, not included in mlflow-skinny
+RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" "mlflow-skinny==${MLFLOW_VERSION}" \
+    "scikit-learn" "pandas" "scipy" "skops" "apache-airflow-providers-keycloak"

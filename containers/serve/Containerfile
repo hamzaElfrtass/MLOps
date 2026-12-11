@@ -1,0 +1,7 @@
+# Model serving image (use-case lab 6). sklearn/skops pinned to the Airflow image's versions.
+ARG MLFLOW_VERSION=3.18.0
+FROM ghcr.io/mlflow/mlflow:v${MLFLOW_VERSION}
+ARG MLFLOW_VERSION
+ARG SKV
+ARG SKOPSV
+RUN pip install --no-cache-dir "mlflow==${MLFLOW_VERSION}" "scikit-learn==${SKV}" "skops==${SKOPSV}" pandas
