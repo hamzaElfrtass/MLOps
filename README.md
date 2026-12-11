@@ -20,6 +20,7 @@ Configuration prête à déployer du lab **MLflow 3.18.0 + Airflow 3.4.0 + Keycl
     ├── up.sh             # démarre / termine le démarrage (relançable)
     ├── set-bot-token.sh  # enregistre le jeton MLflow du compte de service
     ├── airflow-roles.sh  # rôles Airflow dans Keycloak (corrige les 403)
+    ├── mlflow-admin.sh   # rend labadmin admin MLflow (corrige « You do not have permission »)
     ├── status.sh  down.sh  reset.sh  open-firewall.sh  serve.sh
     └── lab-helpers.sh    # raccourcis shell pour les labs (lab, afrun, afwait, aflog)
 ```
@@ -95,6 +96,12 @@ Le premier lancement prend 5 à 10 minutes (téléchargement des images, puis bu
    ./scripts/set-bot-token.sh 'LE_JETON'
    ```
    Le jeton est enregistré dans `.env`, puis `up.sh` est relancé et démarre Airflow. Airflow utilise ce jeton pour écrire dans MLflow.
+
+Connectez-vous une première fois à MLflow avec `labadmin`, puis rendez-le administrateur MLflow, pour voir les expériences et modèles créés par Airflow (`mlflow-bot`) :
+
+```bash
+./scripts/mlflow-admin.sh
+```
 
 À la fin, `up.sh` affiche les URLs. Vérifiez avec :
 
@@ -189,6 +196,7 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | Les conteneurs ne redémarrent pas après un reboot | `systemctl enable --now podman-restart.service`. Avec ZeroTier, ajoutez `After=zerotier-one.service` via `systemctl edit podman-restart.service`. |
 | `up.sh` attend sans fin / `curl` ne répond plus après `firewall-cmd --reload` | Le reload efface les règles NAT de Podman : `podman network reload --all` (`open-firewall.sh` le fait déjà). |
 | `Invalid user credentials [invalid_grant]` à l'étape realm | Le mot de passe admin est figé dans le volume `keycloak-data` au 1er démarrage et ne correspond plus à `.env`. Remettez l'ancien, ou repartez de zéro : `./scripts/reset.sh && ./scripts/up.sh`. |
+| MLflow : « You do not have permission to access this resource » | Connectez-vous une fois à MLflow avec `labadmin`, puis `./scripts/mlflow-admin.sh`, **Logout** et reconnexion. |
 | Pas de DNS entre conteneurs | `podman info --format '{{.Host.NetworkBackend}}'` doit afficher `netavark` (voir `bootstrap-vm.sh`). |
 
 ## Sécurité
