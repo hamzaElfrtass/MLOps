@@ -187,6 +187,7 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | Port 8080 refusé pendant ~1 min | Airflow démarre encore : `podman logs --tail 30 airflow`. |
 | Les conteneurs ne redémarrent pas après un reboot | `systemctl enable --now podman-restart.service`. Avec ZeroTier, ajoutez `After=zerotier-one.service` via `systemctl edit podman-restart.service`. |
 | `up.sh` attend sans fin / `curl` ne répond plus après `firewall-cmd --reload` | Le reload efface les règles NAT de Podman : `podman network reload --all` (`open-firewall.sh` le fait déjà). |
+| `Invalid user credentials [invalid_grant]` à l'étape realm | Le mot de passe admin est figé dans le volume `keycloak-data` au 1er démarrage et ne correspond plus à `.env`. Remettez l'ancien, ou repartez de zéro : `./scripts/reset.sh && ./scripts/up.sh`. |
 | Pas de DNS entre conteneurs | `podman info --format '{{.Host.NetworkBackend}}'` doit afficher `netavark` (voir `bootstrap-vm.sh`). |
 
 ## Sécurité

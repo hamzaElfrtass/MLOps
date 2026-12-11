@@ -4,8 +4,18 @@
 . "$(dirname "$0")/lib.sh"
 load_env
 
-kc config credentials --server "http://localhost:${KEYCLOAK_PORT}" --realm master \
-  --user admin --password "${KC_ADMIN_PASSWORD}" >/dev/null
+# Keycloak may still be finishing its start even if /realms/master answers: retry a bit.
+for i in $(seq 6); do
+  if kc config credentials --server "http://localhost:${KEYCLOAK_PORT}" --realm master \
+       --user admin --password "${KC_ADMIN_PASSWORD}" >/dev/null 2>&1; then break; fi
+  if [ "$i" -eq 6 ]; then
+    die "Keycloak refused admin / KC_ADMIN_PASSWORD from .env.
+    The admin password is stored in the 'keycloak-data' volume on Keycloak's FIRST start;
+    changing KC_ADMIN_PASSWORD in .env later (or re-running gen-env.sh --force) does not change it.
+    Fix: put the old password back in .env, or start fresh with: ./scripts/reset.sh && ./scripts/up.sh"
+  fi
+  sleep 5
+done
 
 kc get realms/mlops >/dev/null 2>&1 || kc create realms -s realm=mlops -s enabled=true
 EXISTING_GROUPS=$(kc get groups -r mlops --fields name --format csv --noquotes)
