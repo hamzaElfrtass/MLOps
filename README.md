@@ -196,7 +196,7 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | Les conteneurs ne redémarrent pas après un reboot | `systemctl enable --now podman-restart.service`. Avec ZeroTier, ajoutez `After=zerotier-one.service` via `systemctl edit podman-restart.service`. |
 | `up.sh` attend sans fin / `curl` ne répond plus après `firewall-cmd --reload` | Le reload efface les règles NAT de Podman : `podman network reload --all` (`open-firewall.sh` le fait déjà). |
 | `Invalid user credentials [invalid_grant]` à l'étape realm | Le mot de passe admin est figé dans le volume `keycloak-data` au 1er démarrage et ne correspond plus à `.env`. Remettez l'ancien, ou repartez de zéro : `./scripts/reset.sh && ./scripts/up.sh`. |
-| MLflow : « You do not have permission to access this resource » | Connectez-vous une fois à MLflow avec `labadmin`, puis `./scripts/mlflow-admin.sh`, **Logout** et reconnexion. |
+| MLflow : « You do not have permission to access this resource » | Si `podman logs mlflow \| grep 'Blocked cross-origin'` affiche des lignes : `podman rm -f mlflow` puis `./scripts/up.sh` (ajoute `--cors-allowed-origins`). Sinon : `./scripts/mlflow-admin.sh`, **Logout** et reconnexion. |
 | Pas de DNS entre conteneurs | `podman info --format '{{.Host.NetworkBackend}}'` doit afficher `netavark` (voir `bootstrap-vm.sh`). |
 
 ## Sécurité

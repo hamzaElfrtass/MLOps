@@ -67,7 +67,8 @@ if ! podman container exists mlflow; then
     mlflow server --app-name oidc-auth --host 0.0.0.0 --port 5000 \
       --backend-store-uri sqlite:////mlflow/mlflow.db \
       --artifacts-destination /mlflow/artifacts \
-      --allowed-hosts "localhost:*,127.0.0.1:*,mlflow:*,mlflow,${LAB_HOST}:*,${LAB_IP}:*" >/dev/null
+      --allowed-hosts "localhost:*,127.0.0.1:*,mlflow:*,mlflow,${LAB_HOST}:*,${LAB_IP}:*" \
+      --cors-allowed-origins "${MLFLOW_URL},http://${LAB_IP}:${MLFLOW_PORT}" >/dev/null
 else
   podman start mlflow >/dev/null
 fi
