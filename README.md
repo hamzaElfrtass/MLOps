@@ -168,7 +168,7 @@ En mode tunnel, ajoutez `-L 5001:127.0.0.1:5001` au tunnel pour joindre l'API du
 | Logs | `podman logs --tail 50 mlflow` (ou `airflow`, `keycloak`) |
 | Arrêter (données conservées) | `./scripts/down.sh` |
 | Redémarrer / appliquer un changement de `.env` | `./scripts/down.sh && ./scripts/up.sh` |
-| Tout effacer (runs, modèles, utilisateurs) | `./scripts/reset.sh` |
+| Tout effacer (runs, modèles, utilisateurs) | `./scripts/reset.sh` (ou `--yes` sans question) |
 | Mettre à jour la config depuis GitHub | `git pull && ./scripts/down.sh && ./scripts/up.sh` |
 
 Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keycloak-data`. `down.sh` les conserve, et le jeton MLflow reste valide.

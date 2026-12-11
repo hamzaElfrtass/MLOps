@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # DELETE EVERYTHING: containers, volumes (MLflow runs/models, Airflow DB, Keycloak users), network.
+#   ./scripts/reset.sh          # asks for confirmation
+#   ./scripts/reset.sh --yes    # no question
 . "$(dirname "$0")/lib.sh"
 need_root
-read -r -p "This deletes all lab data. Type 'yes' to continue: " a
-[ "$a" = yes ] || { echo "Aborted."; exit 1; }
+if [ "${1:-}" != "--yes" ] && [ "${1:-}" != "-y" ]; then
+  printf "This deletes all lab data. Type 'yes' to continue: "
+  a=""
+  if [ -r /dev/tty ]; then read -r a </dev/tty || true; else read -r a || true; fi
+  a=$(printf '%s' "$a" | tr -d '\r[:space:]' | tr '[:upper:]' '[:lower:]')
+  case "$a" in yes|y|oui|o) ;; *) echo "Aborted (got: '$a')."; exit 1 ;; esac
+fi
 for c in iris-serve airflow mlflow keycloak; do
   if podman container exists "$c"; then podman rm -f "$c" >/dev/null; fi
 done
-podman volume rm -f airflow-home mlflow-data keycloak-data 2>/dev/null || true
-podman network rm "$NET" 2>/dev/null || true
+for v in airflow-home mlflow-data keycloak-data; do
+  if podman volume exists "$v"; then podman volume rm -f "$v" >/dev/null && ok "volume $v deleted"; fi
+done
+podman network exists "$NET" && podman network rm "$NET" >/dev/null
 sed -i 's/^MLFLOW_BOT_TOKEN=.*/MLFLOW_BOT_TOKEN=/' "$ENV_FILE" 2>/dev/null || true
 ok "Lab reset. The old MLflow token was cleared from .env (it no longer exists)."
