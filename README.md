@@ -66,6 +66,13 @@ Vous pouvez ensuite modifier `.env` à la main (ports, versions…). Les deux va
 - `LAB_IP` : l'IP de la VM sur laquelle les ports sont publiés (`127.0.0.1` en mode tunnel) ;
 - `LAB_HOST` : le nom ou l'IP **que le navigateur utilise**. Toutes les redirections OIDC sont construites avec cette valeur. Elle doit donc correspondre exactement à l'URL que vous tapez.
 
+**Changer de mode après un premier démarrage** (par exemple passer du tunnel à l'accès direct) : ne relancez pas `gen-env.sh --force`, car il régénère les secrets. Modifiez seulement les deux lignes dans `.env`, puis recréez les conteneurs (les données sont conservées) :
+
+```bash
+sed -i -e 's/^LAB_IP=.*/LAB_IP=192.168.1.50/' -e 's/^LAB_HOST=.*/LAB_HOST=192.168.1.50/' .env
+./scripts/down.sh && ./scripts/up.sh && ./scripts/open-firewall.sh
+```
+
 > ⚠️ Ne committez jamais `.env`. Seul `.env.example` (sans vrais secrets) est versionné.
 
 ## 4. Démarrer

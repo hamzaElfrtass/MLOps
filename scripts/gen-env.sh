@@ -5,7 +5,11 @@
 #   ./scripts/gen-env.sh --ip 10.0.0.5       # direct access on a given IP
 #   ./scripts/gen-env.sh --tunnel            # SSH tunnel only (127.0.0.1 + mlops.lab)
 #   ./scripts/gen-env.sh --tunnel my.host    # SSH tunnel with another hostname
-#   ./scripts/gen-env.sh --force             # overwrite an existing .env
+#   ./scripts/gen-env.sh --force             # overwrite an existing .env (NEW secrets:
+#                                            #   if the lab already ran, do ./scripts/reset.sh first)
+#
+# To switch an existing lab between tunnel and direct mode WITHOUT new secrets,
+# edit LAB_IP / LAB_HOST in .env, then: ./scripts/down.sh && ./scripts/up.sh
 set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${REPO_DIR}/.env"
@@ -17,7 +21,7 @@ while [ $# -gt 0 ]; do
     --host)   HOST="$2"; shift 2 ;;
     --tunnel) MODE=tunnel; if [ -n "${2:-}" ] && [ "${2#--}" = "$2" ]; then HOST="$2"; shift; fi; shift ;;
     --force)  FORCE=true; shift ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done

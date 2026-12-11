@@ -10,11 +10,26 @@ echo "==> OS: ${PRETTY_NAME:-unknown}"
 
 if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -y
   # netavark + aardvark-dns give DNS between containers (mlflow, keycloak, ...)
-  apt-get install -y podman netavark aardvark-dns git curl openssl ca-certificates iproute2 uidmap
+  # Only install what is missing: never upgrade packages already on the VM.
+  MISSING=()
+  for p in podman netavark aardvark-dns git curl openssl ca-certificates iproute2 uidmap; do
+    dpkg -s "$p" >/dev/null 2>&1 || MISSING+=("$p")
+  done
+  if [ ${#MISSING[@]} -gt 0 ]; then
+    apt-get update -y
+    apt-get install -y --no-upgrade "${MISSING[@]}" || echo "!! apt-get failed for: ${MISSING[*]}" >&2
+  fi
 elif command -v dnf >/dev/null; then
-  dnf install -y podman netavark aardvark-dns git curl openssl ca-certificates iproute container-selinux
+  # Only install what is missing: 'dnf install' would otherwise upgrade installed
+  # packages too (this broke on RHEL 9 with an openssl-fips-provider file conflict).
+  MISSING=()
+  for p in podman netavark aardvark-dns git curl openssl ca-certificates iproute container-selinux; do
+    rpm -q "$p" >/dev/null 2>&1 || MISSING+=("$p")
+  done
+  if [ ${#MISSING[@]} -gt 0 ]; then
+    dnf install -y "${MISSING[@]}" || echo "!! dnf failed for: ${MISSING[*]}" >&2
+  fi
 else
   echo "Unsupported distro: install podman >= 4, git, curl, openssl yourself." >&2; exit 1
 fi
@@ -34,6 +49,9 @@ fi
 # Restart containers with --restart unless-stopped after a reboot
 systemctl enable --now podman-restart.service 2>/dev/null || \
   echo "!! podman-restart.service not found: containers will not auto-start after reboot"
+
+command -v podman >/dev/null || { echo "!! podman is not installed: fix the package errors above" >&2; exit 1; }
+for c in git curl openssl; do command -v "$c" >/dev/null || { echo "!! $c is missing" >&2; exit 1; }; done
 
 PV=$(podman version --format '{{.Client.Version}}' 2>/dev/null || podman --version | awk '{print $3}')
 echo "==> podman $PV"
