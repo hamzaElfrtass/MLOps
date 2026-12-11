@@ -19,6 +19,7 @@ Configuration prête à déployer du lab **MLflow 3.18.0 + Airflow 3.4.0 + Keycl
     ├── gen-env.sh        # crée .env avec des secrets aléatoires
     ├── up.sh             # démarre / termine le démarrage (relançable)
     ├── set-bot-token.sh  # enregistre le jeton MLflow du compte de service
+    ├── airflow-roles.sh  # rôles Airflow dans Keycloak (corrige les 403)
     ├── status.sh  down.sh  reset.sh  open-firewall.sh  serve.sh
     └── lab-helpers.sh    # raccourcis shell pour les labs (lab, afrun, afwait, aflog)
 ```
@@ -181,7 +182,7 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | `Invalid redirect uri` / boucle de connexion | L'URL du navigateur ne correspond pas à `LAB_HOST:PORT`. Corrigez `.env`, puis `down.sh && up.sh`. |
 | MLflow refuse l'hôte (`Invalid Host header`) | Même cause : `LAB_HOST` doit être exactement le nom ou l'IP tapé dans le navigateur. |
 | Airflow affiche le login intégré | Le conteneur n'a pas été lancé par `up.sh`. Faites `down.sh && up.sh`. |
-| Airflow : 403 partout | Vous êtes connecté avec `mlflow-bot`. Déconnectez-vous et reconnectez-vous avec `labadmin`. |
+| Airflow : 403 Forbidden / page Dags inaccessible | `./scripts/airflow-roles.sh`, puis **Logout** dans Airflow et reconnexion avec `labadmin` (pas `mlflow-bot`). |
 | `MLFLOW_BOT_TOKEN rejected` | Créez un nouveau jeton (étape 4), puis `./scripts/set-bot-token.sh`. |
 | `No module named 'skops'` | Reconstruisez l'image : `down.sh && up.sh` (`skops` est dans le Containerfile). |
 | Port 8080 refusé pendant ~1 min | Airflow démarre encore : `podman logs --tail 30 airflow`. |

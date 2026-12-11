@@ -134,16 +134,7 @@ else
 fi
 wait_http "http://${LAB_IP}:${AIRFLOW_PORT}/api/v2/monitor/health" Airflow 72
 
-log "Creating Airflow roles in Keycloak and making labadmin Admin"
-for _ in $(seq 12); do
-  if podman exec airflow airflow keycloak-auth-manager create-all \
-       --username admin --password "${KC_ADMIN_PASSWORD}" >/dev/null 2>&1; then break; fi
-  sleep 10
-done
-kc config credentials --server "http://localhost:${KEYCLOAK_PORT}" --realm master \
-  --user admin --password "${KC_ADMIN_PASSWORD}" >/dev/null 2>&1
-kc add-roles -r mlops --uusername labadmin --cclientid airflow --rolename Admin >/dev/null 2>&1 \
-  || warn "Could not give 'Admin' to labadmin yet: re-run up.sh in a minute"
+"$REPO_DIR/scripts/airflow-roles.sh"
 
 cat <<MSG
 
