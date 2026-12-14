@@ -1,0 +1,16 @@
+# CI du dépôt de DAGs : vérifie chaque commit avant qu'il serve en production.
+# Airflow lit la branche main toutes les 30 s : travaillez dans une branche,
+# ouvrez une merge request, et ne fusionnez que si ce pipeline est vert.
+# Il faut un runner : sudo ./scripts/gitlab-runner.sh sur la VM du lab.
+stages: [lint]
+
+dags-lint:
+  stage: lint
+  image: docker.io/library/python:3.12-slim
+  script:
+    - python -m compileall -q dags          # erreurs de syntaxe
+    - pip install --quiet ruff
+    - ruff check --select E9,F63,F7,F82 dags  # noms non définis, erreurs graves
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

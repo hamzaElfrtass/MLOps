@@ -49,6 +49,39 @@ def split():
                             random_state=42, stratify=df["target"])
 
 
+def git_tags():
+    """MLflow tags linking a run to the DAG code that produced it.
+
+    With GitLab (GitDagBundle) the bundle version is the commit SHA: MLflow shows it as
+    "Git commit" and gitlab.commit_url opens that commit. Without GitLab only the
+    airflow.* tags are set. Call it inside a running task.
+    """
+    import os
+    try:
+        from airflow.sdk import get_current_context
+        ctx = get_current_context()
+    except Exception:
+        return {}
+    ti = ctx["ti"]
+    tags = {"airflow.dag_id": ti.dag_id, "airflow.run_id": ti.run_id, "airflow.task_id": ti.task_id}
+    bundle = getattr(ti, "bundle_instance", None)
+    sha = getattr(bundle, "version", None) or getattr(ctx.get("dag_run"), "bundle_version", None)
+    if bundle is not None:
+        tags["airflow.bundle"] = bundle.name
+        try:
+            rel = os.path.relpath(ctx["dag"].fileloc, bundle.path)
+            tags["mlflow.source.name"] = os.path.join(getattr(bundle, "subdir", None) or "", rel)
+        except Exception:
+            pass
+    if sha:
+        tags["mlflow.source.git.commit"] = sha
+        web = os.environ.get("GITLAB_DAGS_WEB_URL")
+        if web:
+            tags["mlflow.source.git.repoURL"] = web
+            tags["gitlab.commit_url"] = f"{web}/-/commit/{sha}"
+    return tags
+
+
 def train_and_log(params, run_name, tags=None):
     """Train a random forest on current data, log everything, return a small dict."""
     import mlflow, mlflow.sklearn
@@ -56,7 +89,7 @@ def train_and_log(params, run_name, tags=None):
     from sklearn.metrics import accuracy_score, f1_score
     mlflow.set_experiment(EXPERIMENT)
     X_tr, X_te, y_tr, y_te = split()
-    with mlflow.start_run(run_name=run_name, tags=tags or {}) as run:
+    with mlflow.start_run(run_name=run_name, tags={**git_tags(), **(tags or {})}) as run:
         model = RandomForestClassifier(random_state=42, **params).fit(X_tr, y_tr)
         pred = model.predict(X_te)
         acc = float(accuracy_score(y_te, pred))

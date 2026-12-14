@@ -62,6 +62,23 @@ else
 fi
 kc update "clients/${ID}/authz/resource-server" -r mlops -s decisionStrategy=AFFIRMATIVE
 
+# GitLab client: only once gitlab-up.sh has generated its secret.
+if [ -n "${GITLAB_CLIENT_SECRET:-}" ] && [ "${GITLAB_CLIENT_SECRET}" != change-me ]; then
+  GITLAB_CLIENT=$(cat <<JSON
+{"clientId":"gitlab","enabled":true,"publicClient":false,"secret":"${GITLAB_CLIENT_SECRET}",
+ "standardFlowEnabled":true,"directAccessGrantsEnabled":false,"rootUrl":"${GITLAB_URL}",
+ "redirectUris":["${GITLAB_URL}/users/auth/openid_connect/callback"],"webOrigins":["${GITLAB_URL}"],
+ "attributes":{"post.logout.redirect.uris":"${GITLAB_URL}/*","pkce.code.challenge.method":"S256"}}
+JSON
+)
+  ID=$(client_id gitlab)
+  if [ -z "$ID" ]; then
+    echo "$GITLAB_CLIENT" | kc create clients -r mlops -f - >/dev/null
+  else
+    echo "$GITLAB_CLIENT" | kc update "clients/$ID" -r mlops --merge -f -
+  fi
+fi
+
 uid() { kc get users -r mlops -q username="$1" -q exact=true --fields id --format csv --noquotes; }
 gid() { kc get groups -r mlops --fields id,name --format csv --noquotes | awk -F, -v n="$1" '$2==n{print $1}'; }
 addgrp() { local U G; U=$(uid "$1"); G=$(gid "$2"); kc update "users/$U/groups/$G" -r mlops -s realm=mlops -s userId="$U" -s groupId="$G" -n; }

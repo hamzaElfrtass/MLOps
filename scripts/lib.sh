@@ -26,6 +26,25 @@ load_env() {
   KC_URL="http://${LAB_HOST}:${KEYCLOAK_PORT}"
   MLFLOW_URL="http://${LAB_HOST}:${MLFLOW_PORT}"
   AIRFLOW_URL="http://${LAB_HOST}:${AIRFLOW_PORT}"
+  # GitLab (optional, see scripts/gitlab-up.sh)
+  GITLAB_PORT="${GITLAB_PORT:-8929}"
+  GITLAB_VERSION="${GITLAB_VERSION:-19.6.3-ce.0}"
+  GITLAB_DAGS_PROJECT="${GITLAB_DAGS_PROJECT:-mlops/dags}"
+  GITLAB_DAGS_BRANCH="${GITLAB_DAGS_BRANCH:-main}"
+  GITLAB_URL="http://${LAB_HOST}:${GITLAB_PORT}"
+}
+
+# GitLab is part of the lab once gitlab-up.sh has saved Airflow's read token in .env.
+gitlab_enabled() { [ -n "${GITLAB_DAGS_TOKEN:-}" ]; }
+
+# Set KEY=VALUE in .env (replace the line, or append it).
+set_env() {
+  local key="$1" val="$2" tmp
+  tmp=$(mktemp)
+  grep -v "^${key}=" "$ENV_FILE" > "$tmp" || true
+  printf '%s=%s\n' "$key" "$val" >> "$tmp"
+  cat "$tmp" > "$ENV_FILE"; rm -f "$tmp"
+  printf -v "$key" '%s' "$val"; export "${key?}"
 }
 
 need_root() {

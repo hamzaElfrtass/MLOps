@@ -97,6 +97,20 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -u "mlflow-bot@lab.local:${MLFLOW_
 [ "$code" = 200 ] || die "MLFLOW_BOT_TOKEN rejected by MLflow (HTTP $code). Create a new one (README step 4)."
 ok "MLflow bot token works"
 
+# ---------------------------------------------------------------- gitlab (optional)
+# Enabled by ./scripts/gitlab-up.sh (it saves GITLAB_DAGS_TOKEN in .env).
+AF_GIT=()
+if gitlab_enabled; then
+  "$REPO_DIR/scripts/gitlab-up.sh" --no-airflow
+  load_env
+  # Airflow reads dags/ from the GitLab repo (a new commit = a new bundle version)
+  AF_GIT=(
+    -e AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST="[{\"name\":\"gitlab\",\"classpath\":\"airflow.providers.git.bundles.git.GitDagBundle\",\"kwargs\":{\"git_conn_id\":\"gitlab_dags\",\"tracking_ref\":\"${GITLAB_DAGS_BRANCH}\",\"subdir\":\"dags\",\"refresh_interval\":30}}]"
+    -e AIRFLOW_CONN_GITLAB_DAGS="{\"conn_type\":\"git\",\"host\":\"http://gitlab:${GITLAB_PORT}/${GITLAB_DAGS_PROJECT}.git\",\"login\":\"airflow\",\"password\":\"${GITLAB_DAGS_TOKEN}\"}"
+    -e GITLAB_DAGS_WEB_URL="${GITLAB_URL}/${GITLAB_DAGS_PROJECT}"
+  )
+fi
+
 # ---------------------------------------------------------------- airflow
 log "Building Airflow image"
 podman build --network host -q \
@@ -127,6 +141,7 @@ if ! podman container exists airflow; then
     -e MLFLOW_TRACKING_URI=http://mlflow:5000 \
     -e MLFLOW_TRACKING_USERNAME=mlflow-bot@lab.local \
     -e MLFLOW_TRACKING_PASSWORD="${MLFLOW_BOT_TOKEN}" \
+    "${AF_GIT[@]}" \
     --restart unless-stopped \
     "localhost/airflow-mlflow:${AIRFLOW_VERSION}" \
     bash -c 'airflow db migrate && { airflow scheduler & airflow dag-processor & airflow triggerer & exec airflow api-server --port 8080; }' >/dev/null
@@ -137,6 +152,11 @@ wait_http "http://${LAB_IP}:${AIRFLOW_PORT}/api/v2/monitor/health" Airflow 72
 
 "$REPO_DIR/scripts/airflow-roles.sh"
 
+# GitLab Runner: restarted if it was set up once (./scripts/gitlab-runner.sh)
+if gitlab_enabled && podman volume exists gitlab-runner-config; then
+  "$REPO_DIR/scripts/gitlab-runner.sh"
+fi
+
 cat <<MSG
 
 ──────────────────────────────────────────────────────────────────────
@@ -144,6 +164,7 @@ cat <<MSG
    MLflow          ${MLFLOW_URL}
    Airflow         ${AIRFLOW_URL}
    Keycloak admin  ${KC_URL}/admin      (admin / KC_ADMIN_PASSWORD in .env)
+$(gitlab_enabled && echo "   GitLab          ${GITLAB_URL}   (DAGs: ${GITLAB_URL}/${GITLAB_DAGS_PROJECT})")
    SSO user        labadmin / ${LAB_USER_PASSWORD}
  Check: sudo ./scripts/status.sh
 ──────────────────────────────────────────────────────────────────────

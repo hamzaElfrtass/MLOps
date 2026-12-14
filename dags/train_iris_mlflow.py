@@ -18,7 +18,8 @@ def train_iris_mlflow():
         X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
         params = {"n_estimators": n_estimators, "max_depth": max_depth, "random_state": 42}
 
-        with mlflow.start_run(run_name="rf-from-airflow") as run:
+        from lab_common import git_tags         # commit GitLab du DAG -> tags MLflow
+        with mlflow.start_run(run_name="rf-from-airflow", tags=git_tags()) as run:
             model = RandomForestClassifier(**params).fit(X_tr, y_tr)
             mlflow.log_params(params)
             mlflow.log_metric("accuracy", accuracy_score(y_te, model.predict(X_te)))

@@ -50,6 +50,8 @@ sed -e "s|^LAB_IP=.*|LAB_IP=${IP}|" \
     -e "s|^AIRFLOW_CLIENT_SECRET=.*|AIRFLOW_CLIENT_SECRET=$(rnd 24)|" \
     -e "s|^MLFLOW_SECRET_KEY=.*|MLFLOW_SECRET_KEY=$(rnd 32)|" \
     -e "s|^AIRFLOW_JWT_SECRET=.*|AIRFLOW_JWT_SECRET=$(rnd 32)|" \
+    -e "s|^GITLAB_ROOT_PASSWORD=.*|GITLAB_ROOT_PASSWORD=$(rnd 12)|" \
+    -e "s|^GITLAB_CLIENT_SECRET=.*|GITLAB_CLIENT_SECRET=$(rnd 24)|" \
     "${REPO_DIR}/.env.example" > "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 

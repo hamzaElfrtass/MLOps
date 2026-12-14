@@ -3,7 +3,7 @@
 . "$(dirname "$0")/lib.sh"
 need_root
 load_env
-PORTS=("$MLFLOW_PORT" "$AIRFLOW_PORT" "$KEYCLOAK_PORT" "$SERVE_PORT")
+PORTS=("$MLFLOW_PORT" "$AIRFLOW_PORT" "$KEYCLOAK_PORT" "$SERVE_PORT" "$GITLAB_PORT")
 if systemctl is-active -q firewalld 2>/dev/null; then
   for p in "${PORTS[@]}"; do firewall-cmd -q --permanent --add-port="${p}/tcp"; done
   firewall-cmd -q --reload; ok "firewalld: opened ${PORTS[*]}"

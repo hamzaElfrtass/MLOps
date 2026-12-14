@@ -32,7 +32,7 @@ def lab4_batch_predict():
         df.to_csv(c.DATA / "predictions" / f.name, index=False)
         acc = float((df["prediction"] == df["target"]).mean())
         mlflow.set_experiment("lab-batch-inference")
-        with mlflow.start_run(run_name=f.stem):
+        with mlflow.start_run(run_name=f.stem, tags=c.git_tags()):
             mlflow.log_params({"model_version": version, "batch": f.name})
             mlflow.log_metrics({"rows": len(df), "live_accuracy": acc})
         return {"batch": f.name, "rows": len(df), "live_accuracy": acc}

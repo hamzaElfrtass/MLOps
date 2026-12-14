@@ -26,7 +26,7 @@ def lab5_drift_check():
         drift = bool(report["drift"].any())
         print(report.to_string(index=False))
         mlflow.set_experiment("lab-drift")
-        with mlflow.start_run(run_name=files[-1].stem):
+        with mlflow.start_run(run_name=files[-1].stem, tags=c.git_tags()):
             mlflow.log_params({"batch": files[-1].name, "p_threshold": thr})
             for r in rows:
                 key = r["feature"].split(" (")[0].replace(" ", "_")   # metric names: no parentheses
