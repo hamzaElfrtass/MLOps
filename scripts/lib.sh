@@ -29,13 +29,11 @@ load_env() {
   # GitLab (optional, see scripts/gitlab-up.sh)
   GITLAB_PORT="${GITLAB_PORT:-8929}"
   GITLAB_VERSION="${GITLAB_VERSION:-19.6.3-ce.0}"
-  GITLAB_DAGS_PROJECT="${GITLAB_DAGS_PROJECT:-mlops/dags}"
-  GITLAB_DAGS_BRANCH="${GITLAB_DAGS_BRANCH:-main}"
   GITLAB_URL="http://${LAB_HOST}:${GITLAB_PORT}"
 }
 
-# GitLab is part of the lab once gitlab-up.sh has saved Airflow's read token in .env.
-gitlab_enabled() { [ -n "${GITLAB_DAGS_TOKEN:-}" ]; }
+# GitLab is part of the lab once gitlab-up.sh has saved its admin token in .env.
+gitlab_enabled() { [ -n "${GITLAB_ADMIN_TOKEN:-}" ]; }
 
 # Set KEY=VALUE in .env (replace the line, or append it).
 set_env() {

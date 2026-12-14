@@ -19,6 +19,6 @@ for v in airflow-home mlflow-data keycloak-data gitlab-config gitlab-logs gitlab
 done
 podman network exists "$NET" && podman network rm "$NET" >/dev/null
 sed -i -e 's/^MLFLOW_BOT_TOKEN=.*/MLFLOW_BOT_TOKEN=/' -e 's/^GITLAB_ADMIN_TOKEN=.*/GITLAB_ADMIN_TOKEN=/' \
-       -e 's/^GITLAB_DAGS_TOKEN=.*/GITLAB_DAGS_TOKEN=/' "$ENV_FILE" 2>/dev/null || true
+       "$ENV_FILE" 2>/dev/null || true
 ok "Lab reset. Old MLflow/GitLab tokens were cleared from .env (they no longer exist)."
 grep -q '^GITLAB_' "$ENV_FILE" 2>/dev/null && warn "GitLab is off until you run ./scripts/gitlab-up.sh again (after up.sh + set-bot-token.sh)." || true

@@ -1,12 +1,11 @@
 # shellcheck shell=bash
-# Shell helpers for the use-case labs. Load them in each new root shell:
+# Shell helpers for Airflow and Keycloak. Load them in each new root shell:
 #   source ./scripts/lab-helpers.sh
 _LAB_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a; . "$_LAB_REPO/.env"; set +a
 DAGS="$_LAB_REPO/dags"
 
-# python inside the airflow container, with lab_common importable and MLflow creds set
-lab()   { podman exec -i -w /opt/airflow/dags airflow python -c "import lab_common as c, mlflow; cl = mlflow.MlflowClient(); $*"; }
+# python inside the airflow container (MLflow credentials are already set there)
 labpy() { podman exec -i -w /opt/airflow/dags airflow python -; }
 # unpause + trigger a DAG (optional JSON conf as 2nd arg)
 afrun() { podman exec airflow airflow dags unpause "$1" >/dev/null; podman exec airflow airflow dags trigger "$1" ${2:+--conf "$2"} >/dev/null && echo "triggered $1"; }
@@ -18,4 +17,4 @@ afwait() { for i in $(seq 60); do
 aflog() { podman exec airflow bash -c "tail -n ${3:-40} \$(ls -t \$(find /opt/airflow/logs/dag_id=$1 -path '*task_id=$2/*' -name 'attempt=*.log') | head -1)"; }
 # keycloak admin CLI
 kc() { podman exec -i keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
-echo "lab helpers loaded: lab, labpy, afrun, afwait, aflog, kc"
+echo "lab helpers loaded: labpy, afrun, afwait, aflog, kc"

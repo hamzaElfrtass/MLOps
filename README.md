@@ -1,21 +1,20 @@
 # Lab MLOps : MLflow + Airflow + Keycloak + GitLab (Podman)
 
-Configuration prête à déployer du lab **MLflow 3.18.0 + Airflow 3.4.0 + Keycloak 26.8.1**, avec connexion SSO Keycloak sur les interfaces. En option, **GitLab CE 19.6** s'ajoute au lab (SSO Keycloak lui aussi) : Airflow lit alors ses DAGs dans un dépôt GitLab, et chaque run MLflow garde le commit qui l'a produit (section 8). Tout tourne dans Podman (mode root) sur une VM Linux, et se pilote avec quelques scripts.
+Configuration prête à déployer du lab **MLflow 3.18.0 + Airflow 3.4.0 + Keycloak 26.8.1**, avec connexion SSO Keycloak sur les interfaces. En option, **GitLab CE 19.6** s'ajoute au lab, avec SSO Keycloak lui aussi (section 7). Le lab est livré **sans DAG** et **sans lien** entre GitLab, Airflow et MLflow : c'est à vous de les construire. Tout tourne dans Podman (mode root) sur une VM Linux, et se pilote avec quelques scripts.
 
 | Service | Port par défaut | Connexion |
 |---|---|---|
 | MLflow | `5000` | Keycloak : `labadmin` |
 | Airflow | `8080` | Keycloak : `labadmin` |
 | Keycloak (console admin) | `8180` → `/admin` | `admin` / `KC_ADMIN_PASSWORD` |
-| Modèle servi (lab 6, optionnel) | `5001` | aucune |
+| Modèle servi (optionnel, `serve.sh`) | `5001` | aucune |
 | GitLab (optionnel) | `8929` | Keycloak : `labadmin` (admin GitLab), ou `root` / `GITLAB_ROOT_PASSWORD` |
 
 ```
 .
 ├── .env.example          # modèle de configuration (IP, ports, versions, secrets)
 ├── containers/           # Containerfiles : mlflow (OIDC), airflow (+mlflow, sklearn, keycloak), serve
-├── dags/                 # DAG de démarrage + 6 DAGs de use-cases (lab1 → lab6)
-├── gitlab/dags-repo/     # README + .gitlab-ci.yml copiés dans le dépôt GitLab mlops/dags
+├── dags/                 # vide : vos DAGs (monté dans Airflow sur /opt/airflow/dags)
 └── scripts/
     ├── bootstrap-vm.sh   # installe Podman & co sur une VM neuve
     ├── gen-env.sh        # crée .env avec des secrets aléatoires
@@ -23,10 +22,10 @@ Configuration prête à déployer du lab **MLflow 3.18.0 + Airflow 3.4.0 + Keycl
     ├── set-bot-token.sh  # enregistre le jeton MLflow du compte de service
     ├── airflow-roles.sh  # rôles Airflow dans Keycloak (corrige les 403)
     ├── mlflow-admin.sh   # rend labadmin admin MLflow (corrige « You do not have permission »)
-    ├── gitlab-up.sh      # ajoute GitLab (SSO, dépôt mlops/dags, Airflow branché dessus)
+    ├── gitlab-up.sh      # ajoute GitLab CE (SSO Keycloak, labadmin admin GitLab)
     ├── gitlab-runner.sh  # runner GitLab CI (exécuteur docker via le socket Podman)
     ├── status.sh  down.sh  reset.sh  open-firewall.sh  serve.sh
-    └── lab-helpers.sh    # raccourcis shell pour les labs (lab, afrun, afwait, aflog)
+    └── lab-helpers.sh    # raccourcis shell (labpy, afrun, afwait, aflog, kc)
 ```
 
 ---
@@ -146,36 +145,13 @@ Avec ZeroTier ou un autre VPN, mettez l'IP du VPN dans `LAB_IP` et `LAB_HOST`. L
 
 **Pourquoi un nom (`mlops.lab`) et pas `localhost` ?** Le navigateur et les conteneurs doivent utiliser la même URL Keycloak. Sur votre PC, `mlops.lab` pointe vers le tunnel. Dans Podman, `mlops.lab` est un alias réseau du conteneur Keycloak.
 
-## 6. Premier test : le DAG `train_iris_mlflow`
+## 6. Vos DAGs
 
-```bash
-podman exec airflow airflow dags unpause train_iris_mlflow
-podman exec airflow airflow dags trigger train_iris_mlflow
-sleep 60
-podman exec airflow airflow dags list-runs train_iris_mlflow      # success
-```
+Le dossier `dags/` du dépôt est vide et monté dans Airflow (`/opt/airflow/dags`). Un fichier `.py` déposé dedans apparaît dans Airflow en moins d'une minute. Airflow a déjà les variables `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME` et `MLFLOW_TRACKING_PASSWORD` : un DAG peut donc écrire dans MLflow directement.
 
-Dans MLflow, vous devez voir l'expérience **airflow-iris** et le modèle **iris-rf** dans l'onglet Models.
+## 7. GitLab (optionnel)
 
-## 7. Labs use-case (optionnels)
-
-Les DAGs `lab1_sweep` à `lab6_canary` sont déjà dans `dags/` et restent **en pause** à leur création. Ils forment une boucle : sweep → promotion (aliases `champion` / `previous`) → réentraînement planifié → prédiction batch → détection de drift → service REST et canary.
-
-```bash
-source ./scripts/lab-helpers.sh                    # lab, labpy, afrun, afwait, aflog
-lab 'c.reference(); print(c.make_batch(seed=1))'   # données de départ
-afrun lab1_sweep;   afwait lab1_sweep
-afrun lab2_promote; afwait lab2_promote
-lab 'print(cl.get_registered_model(c.MODEL).aliases)'
-# lab 6 : servir le champion en REST sur le port 5001
-./scripts/serve.sh
-```
-
-En mode tunnel, ajoutez `-L 5001:127.0.0.1:5001` au tunnel pour joindre l'API du lab 6.
-
-## 8. GitLab (optionnel)
-
-GitLab CE s'ajoute au lab **après** les étapes 4 et 6 (Airflow doit déjà tourner) :
+GitLab CE s'ajoute au lab une fois Keycloak démarré :
 
 ```bash
 ./scripts/gitlab-up.sh          # 5 à 10 min la première fois
@@ -185,50 +161,22 @@ Le script :
 1. génère `GITLAB_ROOT_PASSWORD` et `GITLAB_CLIENT_SECRET` dans `.env` (s'ils manquent) ;
 2. crée le client OIDC `gitlab` dans Keycloak ;
 3. démarre le conteneur `gitlab` (image `gitlab/gitlab-ce`, volumes `gitlab-config`, `gitlab-logs`, `gitlab-data`) ;
-4. crée le groupe `mlops`, le projet `mlops/dags`, et y pousse `dags/` + `gitlab/dags-repo/` ;
-5. crée l'utilisateur `labadmin` (admin GitLab) déjà lié à son compte Keycloak ;
-6. crée un **jeton de projet en lecture seule** pour Airflow (`GITLAB_DAGS_TOKEN` dans `.env`) ;
-7. recrée Airflow pour qu'il lise ses DAGs dans GitLab (les données Airflow sont conservées).
+4. crée un jeton API pour `root` (`GITLAB_ADMIN_TOKEN` dans `.env`) ;
+5. crée l'utilisateur `labadmin` (admin GitLab), déjà lié à son compte Keycloak.
 
-Ouvrez ensuite `http://LAB_HOST:8929`, cliquez sur **Keycloak** et connectez-vous avec `labadmin`.
+Il ne crée **aucun dépôt** et ne relie GitLab **ni à Airflow ni à MLflow**. Ouvrez `http://LAB_HOST:8929`, cliquez sur **Keycloak** et connectez-vous avec `labadmin`. Pour cloner depuis votre PC, créez un jeton personnel : *Preferences → Access tokens*.
 
-**Comment Airflow lit GitLab.** Airflow 3 utilise un *DAG bundle* `GitDagBundle` (provider `apache-airflow-providers-git`). Il clone `http://gitlab:8929/mlops/dags.git` (adresse interne au réseau Podman) avec le jeton, lit la branche `main`, dossier `dags/`, et vérifie toutes les 30 s s'il y a un nouveau commit. Chaque exécution de DAG garde la version (le commit) avec laquelle elle a démarré. Toute la config passe par des variables d'environnement du conteneur Airflow :
-
-| Variable | Rôle |
-|---|---|
-| `AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST` | le bundle `gitlab` (classe `GitDagBundle`, `tracking_ref=main`, `subdir=dags`) |
-| `AIRFLOW_CONN_GITLAB_DAGS` | la connexion `git` : URL du dépôt + jeton (en prod : un Secret) |
-| `GITLAB_DAGS_WEB_URL` | URL web du dépôt, pour le lien vers le commit dans MLflow |
-
-> ⚠️ Avec GitLab, **le dossier `dags/` de la VM n'est plus la source** des DAGs. Modifiez-les dans GitLab (clone, commit, push). Le dossier reste monté dans le conteneur pour les raccourcis `lab` / `labpy`.
-
-**Le commit dans MLflow.** `lab_common.git_tags()` ajoute à chaque run MLflow :
-`mlflow.source.git.commit` (affiché « Git commit » dans l'UI), `mlflow.source.git.repoURL`, `mlflow.source.name` (fichier du DAG), `gitlab.commit_url` (lien direct vers le commit) et `airflow.dag_id` / `run_id` / `task_id`. Les DAGs `train_iris_mlflow`, `lab1`, `lab3`, `lab4` et `lab5` l'utilisent.
-
-**Tester la boucle complète :**
-
-```bash
-. ./.env
-git clone "http://root:${GITLAB_ADMIN_TOKEN}@${LAB_IP}:${GITLAB_PORT}/mlops/dags.git" /tmp/dags && cd /tmp/dags
-sed -i 's/max_depth: int = 3/max_depth: int = 4/' dags/train_iris_mlflow.py
-git commit -am "iris: max_depth 4" && git push
-sleep 60; podman exec airflow airflow dags list | grep train_iris    # colonne bundle_version = le nouveau commit
-podman exec airflow airflow dags trigger train_iris_mlflow           # le run MLflow porte ce commit
-```
-
-(Pour travailler depuis votre PC, clonez plutôt par l'interface GitLab avec un jeton personnel : *Preferences → Access tokens*.)
-
-**CI (optionnel).** Le dépôt contient un `.gitlab-ci.yml` (job `dags-lint` : compilation + `ruff`). Pour l'exécuter, lancez un runner :
+**CI (optionnel).** Pour exécuter les pipelines (`.gitlab-ci.yml`) de vos projets, lancez un runner d'instance :
 
 ```bash
 ./scripts/gitlab-runner.sh       # active podman.socket, enregistre un runner d'instance, démarre gitlab-runner
 ```
 
-Les jobs tournent dans des conteneurs Podman sur le réseau `mlops`. Flux conseillé : branche → merge request → pipeline vert → merge dans `main` (que Airflow suit). Vous pouvez protéger `main` et exiger un pipeline réussi dans *Settings → Merge requests*.
+Les jobs tournent dans des conteneurs Podman sur le réseau `mlops`, et peuvent donc joindre `http://gitlab:8929` et `http://mlflow:5000`.
 
-**Vers OpenShift.** Rien n'est spécifique à Podman : GitLab se configure par `GITLAB_OMNIBUS_CONFIG` (le bloc Ruby de `gitlab-up.sh`), Airflow par les trois variables ci-dessus. En prod, mettez le jeton dans un Secret (`AIRFLOW_CONN_GITLAB_DAGS`), gardez le même bundle, et activez `discovery: true` côté GitLab si Keycloak est en HTTPS (en HTTP, la découverte OIDC force HTTPS, d'où les endpoints listés à la main dans le lab).
+**Pourquoi les endpoints OIDC sont listés à la main.** Keycloak est en HTTP dans le lab, et la découverte OIDC de GitLab force HTTPS. Avec un Keycloak en HTTPS (OpenShift), `discovery: true` suffit.
 
-## 9. Exploitation
+## 8. Exploitation
 
 | Action | Commande |
 |---|---|
@@ -241,7 +189,7 @@ Les jobs tournent dans des conteneurs Podman sur le réseau `mlops`. Flux consei
 
 Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keycloak-data` (plus `gitlab-config`, `gitlab-logs`, `gitlab-data` et `gitlab-runner-config` avec GitLab). `down.sh` les conserve, et le jeton MLflow reste valide.
 
-## 10. Dépannage
+## 9. Dépannage
 
 | Symptôme | Solution |
 |---|---|
@@ -252,6 +200,7 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | Airflow : 403 Forbidden / page Dags inaccessible | `./scripts/airflow-roles.sh`, puis **Logout** dans Airflow et reconnexion avec `labadmin` (pas `mlflow-bot`). |
 | `MLFLOW_BOT_TOKEN rejected` | Créez un nouveau jeton (étape 4), puis `./scripts/set-bot-token.sh`. |
 | `No module named 'skops'` | Reconstruisez l'image : `down.sh && up.sh` (`skops` est dans le Containerfile). |
+| Un DAG n'apparaît pas | `podman exec airflow airflow dags list-import-errors`. |
 | Port 8080 refusé pendant ~1 min | Airflow démarre encore : `podman logs --tail 30 airflow`. |
 | Les conteneurs ne redémarrent pas après un reboot | `systemctl enable --now podman-restart.service`. Avec ZeroTier, ajoutez `After=zerotier-one.service` via `systemctl edit podman-restart.service`. |
 | `up.sh` attend sans fin / `curl` ne répond plus après `firewall-cmd --reload` | Le reload efface les règles NAT de Podman : `podman network reload --all` (`open-firewall.sh` le fait déjà). |
@@ -259,7 +208,6 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 | MLflow : « You do not have permission to access this resource » | Si `podman logs mlflow \| grep 'Blocked cross-origin'` affiche des lignes : `podman rm -f mlflow` puis `./scripts/up.sh` (ajoute `--cors-allowed-origins`). Sinon : `./scripts/mlflow-admin.sh`, **Logout** et reconnexion. |
 | GitLab : `502` ou page « Waiting for GitLab » | GitLab démarre encore (2-5 min) : `podman logs --tail 30 gitlab`. |
 | GitLab : bouton Keycloak → retour sur la page de login | `podman exec gitlab grep openid_connect /var/log/gitlab/gitlab-rails/application_json.log \| tail -3`. Le plus souvent `LAB_HOST` ne correspond pas à l'URL tapée : corrigez `.env`, puis `podman rm -f gitlab && ./scripts/up.sh`. |
-| Airflow ne voit pas les DAGs de GitLab | `podman exec airflow airflow dags list-import-errors` et `podman logs airflow 2>&1 \| grep -i bundle`. Si le jeton a expiré (1 an) : videz `GITLAB_DAGS_TOKEN` dans `.env`, puis `./scripts/gitlab-up.sh`. |
 | Pipeline GitLab bloqué en *pending* | Aucun runner : `./scripts/gitlab-runner.sh`. |
 | Pas de DNS entre conteneurs | `podman info --format '{{.Host.NetworkBackend}}'` doit afficher `netavark` (voir `bootstrap-vm.sh`). |
 
@@ -269,4 +217,4 @@ Les données sont dans les volumes Podman `mlflow-data`, `airflow-home` et `keyc
 - Les ports sont publiés uniquement sur `LAB_IP`. Podman passe par ses propres règles NAT, souvent avant firewalld, donc c'est ce binding qui limite vraiment l'exposition.
 - Les secrets sont générés sur la VM et restent dans `.env`. Le dépôt n'en contient aucun.
 
-Références : [Airflow DAG bundles](https://airflow.apache.org/docs/apache-airflow/3.4.0/administration-and-deployment/dag-bundles.html), [GitDagBundle](https://airflow.apache.org/docs/apache-airflow-providers-git/stable/bundles/index.html), [GitLab OIDC](https://docs.gitlab.com/administration/auth/oidc/), [MLflow SSO](https://mlflow.org/docs/latest/self-hosting/security/sso/), [mlflow-oidc-auth](https://github.com/mlflow-oidc/mlflow-oidc-auth/blob/main/docs/configuration.md), [Airflow Keycloak auth manager](https://airflow.apache.org/docs/apache-airflow-providers-keycloak/stable/auth-manager/setup/config.html), [MLflow allowed hosts](https://mlflow.org/docs/latest/self-hosting/security/network/).
+Références : [GitLab OIDC](https://docs.gitlab.com/administration/auth/oidc/), [MLflow SSO](https://mlflow.org/docs/latest/self-hosting/security/sso/), [mlflow-oidc-auth](https://github.com/mlflow-oidc/mlflow-oidc-auth/blob/main/docs/configuration.md), [Airflow Keycloak auth manager](https://airflow.apache.org/docs/apache-airflow-providers-keycloak/stable/auth-manager/setup/config.html), [MLflow allowed hosts](https://mlflow.org/docs/latest/self-hosting/security/network/).

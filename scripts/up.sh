@@ -98,17 +98,10 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -u "mlflow-bot@lab.local:${MLFLOW_
 ok "MLflow bot token works"
 
 # ---------------------------------------------------------------- gitlab (optional)
-# Enabled by ./scripts/gitlab-up.sh (it saves GITLAB_DAGS_TOKEN in .env).
-AF_GIT=()
+# Enabled by ./scripts/gitlab-up.sh (it saves GITLAB_ADMIN_TOKEN in .env).
 if gitlab_enabled; then
-  "$REPO_DIR/scripts/gitlab-up.sh" --no-airflow
+  "$REPO_DIR/scripts/gitlab-up.sh" --from-up
   load_env
-  # Airflow reads dags/ from the GitLab repo (a new commit = a new bundle version)
-  AF_GIT=(
-    -e AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST="[{\"name\":\"gitlab\",\"classpath\":\"airflow.providers.git.bundles.git.GitDagBundle\",\"kwargs\":{\"git_conn_id\":\"gitlab_dags\",\"tracking_ref\":\"${GITLAB_DAGS_BRANCH}\",\"subdir\":\"dags\",\"refresh_interval\":30}}]"
-    -e AIRFLOW_CONN_GITLAB_DAGS="{\"conn_type\":\"git\",\"host\":\"http://gitlab:${GITLAB_PORT}/${GITLAB_DAGS_PROJECT}.git\",\"login\":\"airflow\",\"password\":\"${GITLAB_DAGS_TOKEN}\"}"
-    -e GITLAB_DAGS_WEB_URL="${GITLAB_URL}/${GITLAB_DAGS_PROJECT}"
-  )
 fi
 
 # ---------------------------------------------------------------- airflow
@@ -118,7 +111,7 @@ podman build --network host -q \
   --build-arg AIRFLOW_PYTHON="${AIRFLOW_PYTHON}" \
   --build-arg MLFLOW_VERSION="${MLFLOW_VERSION}" \
   -t "localhost/airflow-mlflow:${AIRFLOW_VERSION}" containers/airflow >/dev/null
-chmod 755 "$REPO_DIR/dags"; chmod 644 "$REPO_DIR"/dags/*.py
+chmod 755 "$REPO_DIR/dags"; find "$REPO_DIR/dags" -type f -exec chmod 644 {} +
 
 if ! podman container exists airflow; then
   log "Starting Airflow ${AIRFLOW_VERSION}"
@@ -141,7 +134,6 @@ if ! podman container exists airflow; then
     -e MLFLOW_TRACKING_URI=http://mlflow:5000 \
     -e MLFLOW_TRACKING_USERNAME=mlflow-bot@lab.local \
     -e MLFLOW_TRACKING_PASSWORD="${MLFLOW_BOT_TOKEN}" \
-    "${AF_GIT[@]}" \
     --restart unless-stopped \
     "localhost/airflow-mlflow:${AIRFLOW_VERSION}" \
     bash -c 'airflow db migrate && { airflow scheduler & airflow dag-processor & airflow triggerer & exec airflow api-server --port 8080; }' >/dev/null
@@ -164,7 +156,7 @@ cat <<MSG
    MLflow          ${MLFLOW_URL}
    Airflow         ${AIRFLOW_URL}
    Keycloak admin  ${KC_URL}/admin      (admin / KC_ADMIN_PASSWORD in .env)
-$(gitlab_enabled && echo "   GitLab          ${GITLAB_URL}   (DAGs: ${GITLAB_URL}/${GITLAB_DAGS_PROJECT})")
+$(gitlab_enabled && echo "   GitLab          ${GITLAB_URL}")
    SSO user        labadmin / ${LAB_USER_PASSWORD}
  Check: sudo ./scripts/status.sh
 ──────────────────────────────────────────────────────────────────────

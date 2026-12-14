@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional: a GitLab Runner (docker executor through the Podman socket) for the CI of mlops/dags.
+# Optional: a GitLab Runner (docker executor through the Podman socket) for GitLab CI.
 #   sudo ./scripts/gitlab-runner.sh
 # Needs GitLab up (./scripts/gitlab-up.sh). Jobs run as Podman containers on the 'mlops' network.
 . "$(dirname "$0")/lib.sh"
@@ -54,4 +54,4 @@ podman run -d --name gitlab-runner --network "$NET" \
   --security-opt label=disable \
   --restart unless-stopped \
   "docker.io/gitlab/gitlab-runner:${RUNNER_VERSION}" >/dev/null
-ok "gitlab-runner started. Pipelines: ${GITLAB_URL}/${GITLAB_DAGS_PROJECT}/-/pipelines"
+ok "gitlab-runner started (instance runner: every project can use it)"
